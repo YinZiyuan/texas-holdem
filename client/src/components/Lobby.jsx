@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 
-export default function Lobby({ socket, onJoined }) {
+export default function Lobby({ socket, onJoined, onTrain }) {
   const [view, setView] = useState('list') // 'list', 'create', 'join', 'verify'
   const [selectedRoom, setSelectedRoom] = useState(null)
   const [playerName, setPlayerName] = useState('')
@@ -182,6 +182,12 @@ export default function Lobby({ socket, onJoined }) {
           </div>
         </div>
 
+        {onTrain && (
+          <button type="button" style={styles.trainBtn} onClick={onTrain}>
+            训练桌 · 和五种风格对练
+          </button>
+        )}
+
         {/* Room list area */}
         <div style={styles.roomListArea}>
           {roomList.length === 0 ? (
@@ -302,6 +308,17 @@ const styles = {
     fontWeight: 500,
     cursor: 'pointer',
     transition: 'all 0.2s',
+  },
+  trainBtn: {
+    margin: '16px 24px 0',
+    padding: '12px 16px',
+    borderRadius: 12,
+    border: 'none',
+    background: '#1f8a4c',
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 700,
+    cursor: 'pointer',
   },
   primaryBtnSmall: {
     padding: '10px 18px',

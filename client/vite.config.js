@@ -1,8 +1,17 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const root = path.dirname(fileURLToPath(import.meta.url))
+
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@engine': path.resolve(root, '../server/src/training'),
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -21,5 +30,8 @@ export default defineConfig({
       }
     })
   ],
-  server: { proxy: { '/api': 'http://localhost:3001', '/socket.io': { target: 'http://localhost:3001', ws: true } } }
+  server: {
+    fs: { allow: [path.resolve(root, '..')] },
+    proxy: { '/api': 'http://localhost:3001', '/socket.io': { target: 'http://localhost:3001', ws: true } },
+  }
 })

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { io } from 'socket.io-client'
 import Lobby from './components/Lobby'
 import GameTable from './components/GameTable'
+import TrainingTable from './training/TrainingTable'
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001'
 const socket = io(SOCKET_URL)
@@ -11,6 +12,7 @@ export default function App() {
   const [gameState, setGameState] = useState(null)
   const [playerName, setPlayerName] = useState(null)
   const [disbandNotification, setDisbandNotification] = useState(null)
+  const [training, setTraining] = useState(false)
 
   useEffect(() => {
     socket.on('connect', () => {
@@ -67,10 +69,14 @@ export default function App() {
     setDisbandNotification(null)
   }
 
+  if (training) {
+    return <TrainingTable onExit={() => setTraining(false)} />
+  }
+
   return (
     <div style={{ minHeight: '100vh', background: '#000' }}>
       {!roomCode
-        ? <Lobby socket={socket} onJoined={handleJoined} />
+        ? <Lobby socket={socket} onJoined={handleJoined} onTrain={() => setTraining(true)} />
         : <GameTable socket={socket} roomCode={roomCode} gameState={gameState} playerName={playerName} onLeave={handleLeave} />
       }
       {disbandNotification && (
