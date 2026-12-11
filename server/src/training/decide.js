@@ -147,3 +147,9 @@ export function decideAction(state, seatIndex, stats = emptyStats(), options = {
     : postflop(state, seatIndex, style, adj, random, legal)
   return { action: forceLegal(state, legal, chosen), seed, adjustment: adj }
 }
+
+/** Turn a model reply into an action this seat is allowed to take. */
+export function coerceAction(state, seatIndex, action) {
+  const legal = legalActions(state, seatIndex)
+  return forceLegal(state, legal, action || {})
+}

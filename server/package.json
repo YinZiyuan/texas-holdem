@@ -8,9 +8,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@botiverse/oar": "^0.147.0",
+    "cors": "^2.8.5",
     "express": "^4.18.2",
-    "socket.io": "^4.7.2",
-    "cors": "^2.8.5"
+    "socket.io": "^4.7.2"
   },
   "devDependencies": {
     "vitest": "^2.0.0"

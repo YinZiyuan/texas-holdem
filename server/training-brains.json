@@ -1,0 +1,8 @@
+{
+  "tag": { "runtime": "claude" },
+  "lag": { "runtime": "grok" },
+  "nit": { "runtime": "codex" },
+  "station": { "runtime": "claude" },
+  "maniac": { "runtime": "grok" },
+  "trappy": { "runtime": "codex" }
+}

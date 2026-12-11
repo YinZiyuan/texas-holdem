@@ -34,6 +34,34 @@ function pct(n) {
   return `${Math.round(n * 100)}%`
 }
 
+function brainLabel(brains, styleId) {
+  if (brains === undefined) return '正在查看本机大脑'
+  if (!brains) return '服务器没开，这一席用规则'
+  const info = brains.seats?.[styleId]
+  if (!info) return '未配置大脑，这一席用规则'
+  if (info.status === 'ready') {
+    return `大脑 ${info.runtime}${info.model ? ` / ${info.model}` : ''} 已就绪`
+  }
+  return `大脑 ${info.runtime} 不可用（${info.reason || info.status}），退回规则`
+}
+
+async function askBrain(state, seatIndex, stats) {
+  try {
+    const res = await fetch('/api/training/act', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state, seatIndex, stats }),
+    })
+    const data = await res.json()
+    if (data?.ok && data.action?.type) return data
+    const decided = decideAction(state, seatIndex, stats)
+    return { source: 'rules', action: decided.action, seed: decided.seed, reason: data?.error || data?.reason }
+  } catch (err) {
+    const decided = decideAction(state, seatIndex, stats)
+    return { source: 'rules', action: decided.action, seed: decided.seed, reason: err.message }
+  }
+}
+
 function CardFace({ card, large, hidden }) {
   if (hidden || !card) {
     return <div className={`pcard back${large ? ' lg' : ''}`} aria-hidden="true" />
@@ -48,28 +76,61 @@ export default function TrainingTable({ onExit }) {
   const [state, setState] = useState(() => startHand(createTable({ fifthStyle: 'maniac', seed: openingSeed() })))
   const [raiseTo, setRaiseTo] = useState(null)
   const [error, setError] = useState('')
+  const [brains, setBrains] = useState(undefined)
+  const [brainLine, setBrainLine] = useState('')
   const recordedHand = useRef(0)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/training/brains')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data?.ok) setBrains(data)
+      })
+      .catch(() => { if (!cancelled) setBrains(null) })
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     if (state.phase !== 'between' || !state.review) return
     if (recordedHand.current === state.handNumber) return
     recordedHand.current = state.handNumber
     setStats((prev) => saveStats(applyHandToStats(prev, state.review)))
-  }, [state.phase, state.handNumber, state.review])
+    const seats = state.seats.map((seat) => ({ id: seat.id, name: seat.name, styleId: seat.styleId }))
+    const result = state.result
+      ? { type: state.result.type, hands: state.result.hands, awards: state.result.awards }
+      : null
+    fetch('/api/training/note', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ review: state.review, seats, result }),
+    }).catch(() => {})
+  }, [state.phase, state.handNumber, state.review, state.seats, state.result])
 
   useEffect(() => {
     if (state.phase !== 'betting') return undefined
     const seat = state.seats[state.toAct]
     if (!seat || seat.isHuman) return undefined
-    const timer = setTimeout(() => {
+    let cancelled = false
+    const snapshot = state
+    const timer = setTimeout(async () => {
+      setBrainLine(`${seat.name} 的大脑在想`)
+      const decided = await askBrain(snapshot, snapshot.toAct, stats)
+      if (cancelled) return
+      setBrainLine(decided.source === 'oar'
+        ? `${seat.name} 用 ${decided.runtime} 出牌`
+        : `${seat.name} 用规则出牌${decided.reason ? `：${decided.reason}` : ''}`)
       setState((current) => {
         if (current.phase !== 'betting') return current
+        if (current.toAct !== snapshot.toAct) return current
+        if (current.handNumber !== snapshot.handNumber) return current
+        if (current.street !== snapshot.street) return current
+        if (current.ledger.length !== snapshot.ledger.length) return current
         const actor = current.seats[current.toAct]
         if (!actor || actor.isHuman) return current
-        const decided = decideAction(current, current.toAct, stats)
         try {
           return applyAction(
-            { ...current, seed: decided.seed },
+            { ...current, seed: decided.seed ?? current.seed },
             { seatId: actor.id, ...decided.action },
           )
         } catch (err) {
@@ -78,7 +139,10 @@ export default function TrainingTable({ onExit }) {
         }
       })
     }, 520)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [state, stats])
 
   const legal = legalActions(state)
@@ -173,6 +237,7 @@ export default function TrainingTable({ onExit }) {
                 <div className="belief-read">
                   认为你 VPIP {pct(view.vpip)} · PFR {pct(view.pfr)} · 激进度 {pct(view.aggression)} · 持续下注弃牌 {pct(view.foldToCbet)}
                 </div>
+                <div className="belief-note">{brainLabel(brains, seat.styleId)}</div>
                 <div className="belief-note">{adj.summary}</div>
               </div>
             )
@@ -270,7 +335,7 @@ export default function TrainingTable({ onExit }) {
             <div>
               <div className="turn-line">
                 第 {state.handNumber} 手 · {state.phase === 'between' ? '结算' : STREET_LABEL[state.street]}
-                {heroTurn ? ' · 轮到你' : actor ? ` · ${actor.name} 思考中` : ''}
+                {heroTurn ? ' · 轮到你' : actor ? ` · ${brainLine || `${actor.name} 思考中`}` : ''}
               </div>
               {state.phase === 'between' ? (
                 <div className="result">

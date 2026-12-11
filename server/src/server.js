@@ -4,6 +4,7 @@ import { Server } from 'socket.io'
 import cors from 'cors'
 import { RoomManager } from './room/room-manager.js'
 import { registerSocketHandlers } from './socket/socket-handler.js'
+import { registerTrainingBrains } from './training/brain-route.js'
 
 const app = express()
 
@@ -20,7 +21,8 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.some(o => {
+    const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '')
+    if (!origin || local || allowedOrigins.some(o => {
       if (o.includes('*')) {
         const pattern = o.replace('*', '.*')
         return new RegExp(pattern).test(origin)
@@ -42,6 +44,7 @@ const io = new Server(httpServer, { cors: { origin: '*' } })
 const roomManager = new RoomManager()
 
 registerSocketHandlers(io, roomManager)
+registerTrainingBrains(app)
 
 app.get('/health', (_, res) => res.json({ ok: true }))
 
